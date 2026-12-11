@@ -151,3 +151,25 @@ func TestWriterPreservesConflictsAndRemovesPartialFiles(t *testing.T) {
 		t.Fatal("followed directory symlink")
 	}
 }
+
+func TestStateDoesNotExposeExpiredOffer(t *testing.T) {
+	owner := access.Account{Username: "alice", UID: 1000, Principal: "principal", Home: t.TempDir(), Enabled: true}
+	service := New(t.TempDir(), nil)
+	service.window = &Window{Owner: access.Owner{Username: owner.Username, UID: owner.UID, Principal: owner.Principal}, Expires: time.Now().Add(time.Minute)}
+	service.offer = &Offer{ID: "expired", Expires: time.Now().Add(-time.Second), answer: make(chan bool, 1)}
+	state, err := service.State(owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state.Offer != nil {
+		t.Fatal("expired offer remains actionable in state")
+	}
+	if err := service.Decide(owner, "expired", true); err == nil {
+		t.Fatal("expired offer accepted")
+	}
+	service.offer.Expires = time.Now().Add(time.Minute)
+	state, err = service.State(owner)
+	if err != nil || state.Offer == nil {
+		t.Fatalf("valid offer missing: %v", err)
+	}
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Link } from 'react-router-dom'
@@ -45,14 +45,6 @@ function Page() {
   const [part, setPart] = useRouteTab('/file-drop', ['receive', 'transfers', 'folder'], 'receive')
   const [folderOpen, setFolderOpen] = useState(false)
   const [reviewedOffer, setReviewedOffer] = useState<Offer | null>(null)
-  const [expired, setExpired] = useState(false)
-  useEffect(() => {
-    if (!reviewedOffer) return
-    const remaining = new Date(reviewedOffer.expires).getTime() - Date.now()
-    setExpired(remaining <= 0)
-    const timer = window.setTimeout(() => setExpired(true), Math.max(0, remaining))
-    return () => window.clearTimeout(timer)
-  }, [reviewedOffer])
   const client = useQueryClient()
   const query = useQuery({ queryKey: stateKey, queryFn: view, refetchInterval: 2000, retry: false })
   const refresh = () => void client.invalidateQueries({ queryKey: stateKey })
@@ -68,11 +60,10 @@ function Page() {
   })
   const offer = query.data?.offer
   const unavailable = !!reviewedOffer && reviewedOffer.id !== offer?.id
-  const canDecide = !!reviewedOffer && !unavailable && !expired && !query.error && !decide.isPending
+  const canDecide = !!reviewedOffer && !unavailable && !query.error && !decide.isPending
   const review = () => {
     if (!offer) return
     decide.reset()
-    setExpired(new Date(offer.expires).getTime() <= Date.now())
     setReviewedOffer(offer)
   }
   const submit = (decision: 'accept' | 'decline') => {
@@ -139,7 +130,7 @@ function Page() {
           <ul>{reviewedOffer?.files.map((file, index) => <li key={index}>{file.Name} · {bytes(file.Size)}</li>)}</ul>
           {reviewedOffer && <p>{tr('requestExpires', { time: new Date(reviewedOffer.expires).toLocaleTimeString() })}</p>}
           <p>{tr('laterHelp')}</p>
-          {(expired || unavailable) && <Notice>{tr(expired ? 'requestExpired' : 'requestUnavailable')}</Notice>}
+          {unavailable && <Notice>{tr('requestUnavailable')}</Notice>}
           {query.error && <Notice error>{query.error.message}</Notice>}
           {decide.error && <Notice error>{decide.error.message}</Notice>}
         </DialogContent>

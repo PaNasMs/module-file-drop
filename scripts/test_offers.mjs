@@ -113,7 +113,7 @@ async function setup(
   await page.route("**/api/v1/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/file-drop/state"))
-      return route.fulfill({ json: state });
+      return route.fulfill({ json: { ...state, offer: state.offer && new Date(state.offer.expires).getTime() >= Date.now() ? state.offer : undefined } });
     if (
       url.pathname === "/api/v1/manage" &&
       url.searchParams.get("view") === "personal-folders"
@@ -273,6 +273,13 @@ try {
           assert.deepEqual(t.errors, []);
           await t.page.close();
         }
+  const skew = await setup();
+  await skew.page.evaluate(() => { const now = Date.now; Date.now = () => now() + 3600000; });
+  await skew.page.getByRole("button", { name: skew.text.reviewRequest, exact: true }).click();
+  await expect(skew.page.getByRole("dialog").getByRole("button", { name: skew.text.accept, exact: true })).toBeEnabled();
+  await skew.page.keyboard.press("Escape");
+  assert.equal(skew.writes.length, 0);
+  await skew.page.close();
   const t = await setup("en", "light", "solid", 1440, undefined);
   t.state.offer = undefined;
   await t.refresh();
@@ -370,12 +377,13 @@ try {
     { id: "fixture-offer-c", decision: "accept" },
     { id: "fixture-offer-c", decision: "accept" },
   ]);
+  await t.page.evaluate(() => { const now = Date.now; Date.now = () => now() - 3600000; });
   t.state.offer = offer("fixture-offer-expiring", 1200);
   await t.refresh();
   await t.page
     .getByRole("button", { name: t.text.reviewRequest, exact: true })
     .click();
-  await expect(t.page.getByRole("dialog")).toContainText(t.text.requestExpired);
+  await expect(t.page.getByRole("dialog")).toContainText(t.text.requestUnavailable);
   await expect(
     t.page
       .getByRole("dialog")
