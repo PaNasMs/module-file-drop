@@ -187,7 +187,7 @@ func (s *Service) State(a access.Account) (State, error) {
 	if s.window != nil && a.Owns(s.window.Owner) {
 		w := *s.window
 		state.Window = &w
-		if s.offer != nil {
+		if s.offer != nil && !time.Now().After(s.offer.Expires) {
 			o := *s.offer
 			o.answer = nil
 			state.Offer = &o
