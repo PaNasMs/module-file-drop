@@ -378,11 +378,14 @@ try {
     { id: "fixture-offer-c", decision: "accept" },
   ]);
   await t.page.evaluate(() => { const now = Date.now; Date.now = () => now() - 3600000; });
-  t.state.offer = offer("fixture-offer-expiring", 1200);
+  t.state.offer = offer("fixture-offer-expiring", 60000);
   await t.refresh();
   await t.page
     .getByRole("button", { name: t.text.reviewRequest, exact: true })
     .click();
+  await expect(t.page.getByRole("dialog")).toBeVisible();
+  t.state.offer.expires = new Date(Date.now() - 1000).toISOString();
+  await t.refresh();
   await expect(t.page.getByRole("dialog")).toContainText(t.text.requestUnavailable);
   await expect(
     t.page
