@@ -121,11 +121,18 @@ async function setup(
       return route.fulfill({
         json: {
           roots: [{ name: "Home", path: "/home/fixture" }],
-          folders: [],
+          folders: [{ name: "Photos", path: "/home/fixture/Inbox/Photos" }],
           path: "/home/fixture/Inbox",
           allowed: true,
         },
       });
+    if (url.pathname.endsWith("/file-drop/inbox")) {
+      if (mode === "fail") return route.fulfill({ status: 409, json: { error: "Rejected" } });
+      const {path} = route.request().postDataJSON();
+      state.inbox = path || "/home/fixture/Inbox";
+      state.defaultInbox = !path;
+      return route.fulfill({json:{path}});
+    }
     if (url.pathname.endsWith("/file-drop/offer")) {
       const body = route.request().postDataJSON();
       writes.push(body);
@@ -269,6 +276,28 @@ try {
           await expect(dialog).toHaveCount(0);
           await expect(trigger).toBeFocused();
           assert.equal(t.writes.length, 0);
+          const toasts = [];
+          await t.page.exposeFunction("recordToast", (message) => toasts.push(message));
+          await t.page.evaluate(() => {
+            window.addEventListener("panasms:toast", (e) => window.recordToast(e.detail));
+            window.offerFixture.navigate("/file-drop/folder");
+          });
+          await t.page.getByRole("button",{name:t.text.changeFolder,exact:true}).press("Enter");
+          await dialog.locator(".folder-picker-list button").first().press("Enter");
+          const choose = dialog.locator(".folder-picker-footer button");
+          await expect(choose).toBeEnabled();
+          t.setMode("fail");
+          await choose.press("Enter");
+          await expect(dialog).toContainText("Rejected");
+          assert.deepEqual(toasts, []);
+          t.setMode("success");
+          await choose.press("Enter");
+          await expect(dialog).toHaveCount(0);
+          await expect(t.page.locator(".file-drop-path:visible")).toHaveText("/home/fixture/Inbox/Photos");
+          await expect.poll(() => toasts.length).toBe(1);
+          await t.page.getByRole("button",{name:t.text.useDefault,exact:true}).press("Enter");
+          await expect(t.page.locator(".file-drop-path:visible")).toHaveText("/home/fixture/Inbox");
+          await expect.poll(() => toasts.length).toBe(2);
           assert.ok(t.fonts.length > 0);
           assert.deepEqual(t.errors, []);
           await t.page.close();

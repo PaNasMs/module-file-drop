@@ -17,6 +17,7 @@
   "receiving": "Receiving",
   "folderHelp": "Choose a folder in your home. Incoming files are written with your Linux account permissions.",
   "changeFolder": "Change folder",
+  "folderSaved": "Destination folder saved",
   "useDefault": "Use default folder",
   "incomingRequest": "Incoming Quick Share request",
   "checkPin": "Compare this PIN with the one on your Android device. Accept only if they match.",

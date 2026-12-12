@@ -56,7 +56,11 @@ function Page() {
   })
   const save = useMutation({
     mutationFn: (path: string) => api('inbox', 'POST', { path }),
-    onSuccess: () => { setFolderOpen(false); refresh() },
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: stateKey })
+      setFolderOpen(false)
+      window.dispatchEvent(new CustomEvent('panasms:toast', { detail: tr('folderSaved') }))
+    },
   })
   const offer = query.data?.offer
   const unavailable = !!reviewedOffer && reviewedOffer.id !== offer?.id
@@ -112,7 +116,7 @@ function Page() {
           <h2>{tr('myFolder')}</h2>
           <p>{tr('folderHelp')}</p>
           <p className="file-drop-path">{query.data?.inbox ?? '—'}</p>
-          <div className="actions"><Button onClick={() => setFolderOpen(true)}>{tr('changeFolder')}</Button>
+          <div className="actions"><Button disabled={save.isPending} onClick={() => { save.reset(); setFolderOpen(true) }}>{tr('changeFolder')}</Button>
             {!query.data?.defaultInbox && <Button disabled={save.isPending} onClick={() => save.mutate('')}>{tr('useDefault')}</Button>}
           </div>
           {save.error && <Notice error>{save.error.message}</Notice>}
@@ -138,7 +142,7 @@ function Page() {
     </Dialog.Root>
     <Dialog.Root open={folderOpen} onOpenChange={setFolderOpen}>
       <Dialog.Portal><Dialog.Overlay className="dialog-overlay" />
-        <DialogContent className="settings-dialog folder-picker-dialog" variant="form" intent="edit" dirty={false}
+        <DialogContent className="settings-dialog folder-picker-dialog" busy={save.isPending} variant="form" intent="edit" dirty={false}
           header={<><Dialog.Title>{tr('myFolder')}</Dialog.Title><Dialog.Description>{tr('folderHelp')}</Dialog.Description></>}>
           <FolderPicker policy="personal" initialPath={query.data?.inbox ?? ''} onChoose={path => save.mutate(path)} />
           {save.error && <Notice error>{save.error.message}</Notice>}
