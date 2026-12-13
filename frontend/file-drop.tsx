@@ -113,7 +113,7 @@ function Page() {
           <p className="file-drop-path">{tr('destination')}: <strong>{query.data?.inbox ?? '—'}</strong></p>
           {query.data?.window ? <>
             <Notice>{tr('discoverableUntil', { time: new Date(query.data.window.expires).toLocaleTimeString(locale()) })}</Notice>
-            <Button disabled={!query.isSuccess || stop.isPending || !!query.data.transfer} onClick={() => stop.mutate()}>{tr('stop')}</Button>
+            <Button disabled={stop.isPending || !!query.data.transfer} onClick={() => stop.mutate()}>{tr('stop')}</Button>
           </> : <>
             {query.data?.busy && <Notice>{tr('busy')}</Notice>}
             <Button className="primary" disabled={start.isPending || !query.isSuccess || query.data.busy} onClick={() => start.mutate()}>{tr('start')}</Button>
