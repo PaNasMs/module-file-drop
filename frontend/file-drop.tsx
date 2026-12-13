@@ -1,3 +1,4 @@
+import type { UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -15,6 +16,20 @@ import './file-drop.css'
 
 registerTranslations('file-drop', { en, ru, uk })
 const tr = translator('file-drop')
+
+function ReadStatus({ query }: { query: UseQueryResult }) {
+  if (query.isPending) return <Notice>{tr('readLoading')}</Notice>
+  if (!query.error) return null
+  return (
+    <Notice error>
+      {tr(query.isRefetchError ? 'readStale' : 'readFailed')} {query.error.message}{' '}
+      <Button type='button' disabled={query.isFetching} onClick={() => void query.refetch()}>
+        {tr('retry')}
+      </Button>
+    </Notice>
+  )
+}
+
 
 type File = { Name: string; Size: number }
 type Offer = { id: string; files: File[]; pin: number; expires: string }
@@ -79,11 +94,11 @@ function Page() {
   }
   return <div className="file-drop-page">
     <div className="page-heading"><div><h1>{tr('title')}</h1><p className="muted">{tr('subtitle')}</p></div></div>
-    {query.error && <Notice error>{query.error.message}</Notice>}
+    <ReadStatus query={query} />
     {offer && <Notice>
       <p>{tr('incomingRequest')} · {tr('pendingFiles', { count: offer.files.length })}</p>
       <p>{tr('requestExpires', { time: new Date(offer.expires).toLocaleTimeString(locale()) })}</p>
-      <Button disabled={folderOpen || decide.isPending} onClick={review}>{tr('reviewRequest')}</Button>
+      <Button disabled={!query.isSuccess || folderOpen || decide.isPending} onClick={review}>{tr('reviewRequest')}</Button>
     </Notice>}
     <div className="section-layout settings-page">
       <SectionNav label={tr('title')} tabs={false} value={part} onChange={setPart} items={[
@@ -98,10 +113,10 @@ function Page() {
           <p className="file-drop-path">{tr('destination')}: <strong>{query.data?.inbox ?? '—'}</strong></p>
           {query.data?.window ? <>
             <Notice>{tr('discoverableUntil', { time: new Date(query.data.window.expires).toLocaleTimeString(locale()) })}</Notice>
-            <Button disabled={stop.isPending || !!query.data.transfer} onClick={() => stop.mutate()}>{tr('stop')}</Button>
+            <Button disabled={!query.isSuccess || stop.isPending || !!query.data.transfer} onClick={() => stop.mutate()}>{tr('stop')}</Button>
           </> : <>
             {query.data?.busy && <Notice>{tr('busy')}</Notice>}
-            <Button className="primary" disabled={start.isPending || !query.data || query.data.busy} onClick={() => start.mutate()}>{tr('start')}</Button>
+            <Button className="primary" disabled={start.isPending || !query.isSuccess || query.data.busy} onClick={() => start.mutate()}>{tr('start')}</Button>
           </>}
           {query.data?.transfer && <Notice>{tr('receivingFiles', { count: query.data.transfer.files.length })}</Notice>}
           {start.error && <Notice error>{start.error.message}</Notice>}
@@ -109,7 +124,7 @@ function Page() {
         </section>}
         {part === 'transfers' && <section className="file-drop-panel">
           <h2>{tr('transfers')}</h2>
-          {!query.data?.history.length && <p>{tr('noTransfers')}</p>}
+          {query.isSuccess && !query.data.history.length && <p>{tr('noTransfers')}</p>}
           <ul className="file-drop-history">{query.data?.history.map(item => <li key={item.id}>
             <strong>{item.files.map(file => file.Name).join(', ')}</strong>
             <span>{tr(item.status)} · {new Date(item.started).toLocaleString(locale())}</span>
@@ -120,8 +135,8 @@ function Page() {
           <h2>{tr('myFolder')}</h2>
           <p>{tr('folderHelp')}</p>
           <p className="file-drop-path">{query.data?.inbox ?? '—'}</p>
-          <div className="actions"><Button disabled={save.isPending} onClick={() => { save.reset(); setFolderOpen(true) }}>{tr('changeFolder')}</Button>
-            {!query.data?.defaultInbox && <Button disabled={save.isPending} onClick={() => save.mutate('')}>{tr('useDefault')}</Button>}
+          <div className="actions"><Button disabled={!query.isSuccess || save.isPending} onClick={() => { save.reset(); setFolderOpen(true) }}>{tr('changeFolder')}</Button>
+            {query.isSuccess && !query.data.defaultInbox && <Button disabled={save.isPending} onClick={() => save.mutate('')}>{tr('useDefault')}</Button>}
           </div>
           {save.error && <Notice error>{save.error.message}</Notice>}
         </section>}
@@ -139,7 +154,7 @@ function Page() {
           {reviewedOffer && <p>{tr('requestExpires', { time: new Date(reviewedOffer.expires).toLocaleTimeString(locale()) })}</p>}
           <p>{tr('laterHelp')}</p>
           {unavailable && <Notice>{tr('requestUnavailable')}</Notice>}
-          {query.error && <Notice error>{query.error.message}</Notice>}
+          <ReadStatus query={query} />
           {decide.error && <Notice error>{decide.error.message}</Notice>}
         </DialogContent>
       </Dialog.Portal>
@@ -148,7 +163,10 @@ function Page() {
       <Dialog.Portal><Dialog.Overlay className="dialog-overlay" />
         <DialogContent className="settings-dialog folder-picker-dialog" busy={save.isPending} variant="form" intent="edit" dirty={false}
           header={<><Dialog.Title>{tr('myFolder')}</Dialog.Title><Dialog.Description>{tr('folderHelp')}</Dialog.Description></>}>
-          <FolderPicker policy="personal" initialPath={query.data?.inbox ?? ''} onChoose={path => save.mutate(path)} />
+          <ReadStatus query={query} />
+          <div inert={!query.isSuccess}>
+            <FolderPicker policy="personal" initialPath={query.data?.inbox ?? ''} onChoose={path => { if (query.isSuccess) save.mutate(path) }} />
+          </div>
           {save.error && <Notice error>{save.error.message}</Notice>}
         </DialogContent>
       </Dialog.Portal>

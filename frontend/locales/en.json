@@ -1,4 +1,8 @@
 {
+  "readLoading": "Loading data…",
+  "readFailed": "Could not load data.",
+  "readStale": "Refresh failed. Showing the last available data.",
+  "retry": "Retry",
   "title": "File Drop",
   "subtitle": "Receive files from Android Quick Share",
   "receive": "Receive",
