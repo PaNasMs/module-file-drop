@@ -7,7 +7,7 @@ import { Button, DialogContent, FolderPicker, Icon, Notice, SectionNav, bytes } 
 import { registerModule, type BackgroundIndicatorProps } from '@panasms/runtime'
 import { request } from '@panasms/client'
 import { useRouteTab } from '@panasms/navigation'
-import { registerTranslations, translator } from '@panasms/i18n'
+import { locale, registerTranslations, translator } from '@panasms/i18n'
 import en from './locales/en.json'
 import ru from './locales/ru.json'
 import uk from './locales/uk.json'
@@ -82,7 +82,7 @@ function Page() {
     {query.error && <Notice error>{query.error.message}</Notice>}
     {offer && <Notice>
       <p>{tr('incomingRequest')} · {tr('pendingFiles', { count: offer.files.length })}</p>
-      <p>{tr('requestExpires', { time: new Date(offer.expires).toLocaleTimeString() })}</p>
+      <p>{tr('requestExpires', { time: new Date(offer.expires).toLocaleTimeString(locale()) })}</p>
       <Button disabled={folderOpen || decide.isPending} onClick={review}>{tr('reviewRequest')}</Button>
     </Notice>}
     <div className="section-layout settings-page">
@@ -97,7 +97,7 @@ function Page() {
           <p>{tr('receiveHelp')}</p>
           <p className="file-drop-path">{tr('destination')}: <strong>{query.data?.inbox ?? '—'}</strong></p>
           {query.data?.window ? <>
-            <Notice>{tr('discoverableUntil', { time: new Date(query.data.window.expires).toLocaleTimeString() })}</Notice>
+            <Notice>{tr('discoverableUntil', { time: new Date(query.data.window.expires).toLocaleTimeString(locale()) })}</Notice>
             <Button disabled={stop.isPending || !!query.data.transfer} onClick={() => stop.mutate()}>{tr('stop')}</Button>
           </> : <>
             {query.data?.busy && <Notice>{tr('busy')}</Notice>}
@@ -112,7 +112,7 @@ function Page() {
           {!query.data?.history.length && <p>{tr('noTransfers')}</p>}
           <ul className="file-drop-history">{query.data?.history.map(item => <li key={item.id}>
             <strong>{item.files.map(file => file.Name).join(', ')}</strong>
-            <span>{tr(item.status)} · {new Date(item.started).toLocaleString()}</span>
+            <span>{tr(item.status)} · {new Date(item.started).toLocaleString(locale())}</span>
             {item.error && <small>{item.error}</small>}
           </li>)}</ul>
         </section>}
@@ -136,7 +136,7 @@ function Page() {
             <Button className="primary" disabled={!canDecide} onClick={() => submit('accept')}>{tr('accept')}</Button></div>}>
           <strong className="file-drop-pin">{String(reviewedOffer?.pin ?? 0).padStart(4, '0')}</strong>
           <ul>{reviewedOffer?.files.map((file, index) => <li key={index}>{file.Name} · {bytes(file.Size)}</li>)}</ul>
-          {reviewedOffer && <p>{tr('requestExpires', { time: new Date(reviewedOffer.expires).toLocaleTimeString() })}</p>}
+          {reviewedOffer && <p>{tr('requestExpires', { time: new Date(reviewedOffer.expires).toLocaleTimeString(locale()) })}</p>}
           <p>{tr('laterHelp')}</p>
           {unavailable && <Notice>{tr('requestUnavailable')}</Notice>}
           {query.error && <Notice error>{query.error.message}</Notice>}
