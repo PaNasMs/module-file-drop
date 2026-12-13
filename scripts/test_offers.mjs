@@ -263,6 +263,22 @@ try {
       for (const surface of ["solid", "glass"])
         for (const width of [320, 1440]) {
           const t = await setup(lang, theme, surface, width);
+          const labels = await t.page.evaluate(() => {
+            const tr = window.PaNasMsSDK.i18n.translator("file-drop");
+            return [1, 2, 5, 21].map(count => [
+              tr("pendingFiles", { count }),
+              tr("receivingFiles", { count }),
+            ]);
+          });
+          const expected = {
+            en: ["1 file", "2 files", "5 files", "21 files"],
+            ru: ["1 файл", "2 файла", "5 файлов", "21 файл"],
+            uk: ["1 файл", "2 файли", "5 файлів", "21 файл"],
+          }[lang];
+          labels.forEach(([pending, receiving], index) => {
+            expect(pending).toBe(expected[index]);
+            expect(receiving).toContain(expected[index]);
+          });
           await expect(t.page.getByRole("dialog")).toHaveCount(0);
           const trigger = t.page.getByRole("button", {
             name: t.text.reviewRequest,
