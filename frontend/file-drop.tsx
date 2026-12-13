@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Link } from 'react-router-dom'
 import { mdiFolderOutline, mdiHistory, mdiInboxArrowDownOutline } from '@mdi/js'
 import { Button, DialogContent, FolderPicker, Icon, Notice, SectionNav, bytes } from '@panasms/ui'
-import { registerModule } from '@panasms/runtime'
+import { registerModule, type BackgroundIndicatorProps } from '@panasms/runtime'
 import { request } from '@panasms/client'
 import { useRouteTab } from '@panasms/navigation'
 import { registerTranslations, translator } from '@panasms/i18n'
@@ -32,9 +32,13 @@ const stateKey = ['file-drop-state']
 const api = <T,>(path: string, method = 'GET', body?: unknown) => request<T>(`module-api/file-drop/${path}`, method, body)
 const view = () => api<State>('state')
 
-function Indicator() {
+function Indicator({ reportActivity }: BackgroundIndicatorProps) {
   const query = useQuery({ queryKey: stateKey, queryFn: view, refetchInterval: 2000, retry: false })
-  if (!query.data?.offer && !query.data?.transfer) return null
+  const current = query.data?.offer ?? query.data?.transfer
+  useEffect(() => {
+    reportActivity?.(current ? [{ id: current.id }] : [])
+  }, [reportActivity, current])
+  if (!query.data || !current) return null
   return <Link className="file-drop-indicator" to="/file-drop/receive" aria-label={tr(query.data.offer ? 'incomingRequest' : 'receiving')}>
     <Icon path={mdiInboxArrowDownOutline} size={20} />
     <span>{tr(query.data.offer ? 'incomingRequest' : 'receiving')}</span>
